@@ -11,7 +11,7 @@ on:
         default: false
 
 concurrency:
-  group: alerte
+  group: alerte-${{ github.event.inputs.manuel || 'auto' }}
   cancel-in-progress: false
 
 jobs:
