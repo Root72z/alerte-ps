@@ -3,8 +3,7 @@ import os
 import re
 import urllib.request
 
-URL = ("https://www.playstation.com/fr-fr/accessories/dualsense-wireless-controller/"
-       "buy-now/product/grand-theft-auto-vi-black-limited-edition/")
+URL = "https://www.playstation.com/fr-fr/accessories/dualsense-wireless-controller/buy-now/"
 
 WEBHOOK = os.environ["DISCORD_WEBHOOK"]
 MANUEL = os.environ.get("MANUEL") == "true"
