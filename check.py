@@ -9,12 +9,6 @@ URL = ("https://www.playstation.com/fr-fr/accessories/dualsense-wireless-control
 WEBHOOK = os.environ["DISCORD_WEBHOOK"]
 MANUEL = os.environ.get("MANUEL") == "true"
 
-INDISPO = [r"non\s+disponible", r"indisponible", r"[ée]puis[ée]", r"rupture\s+de\s+stock",
-           r"out\s*of\s*stock", r"OutOfStock", r"SoldOut", r"bient[oô]t\s+disponible"]
-DISPO = [r"InStock", r"ajouter\s+au\s+panier", r"add\s+to\s+(cart|basket)",
-         r"acheter\s+maintenant"]
-MOTS = ["OutOfStock", "InStock", "availability", "non disponible", "ajouter au panier"]
-
 HEADERS = {
     "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                    "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"),
@@ -29,28 +23,6 @@ def discord(msg):
     urllib.request.urlopen(req, timeout=15).read()
 
 
-def discord_long(lignes):
-    bloc = ""
-    for l in lignes:
-        if len(bloc) + len(l) > 1800:
-            discord(bloc)
-            bloc = ""
-        bloc += l + "\n"
-    if bloc:
-        discord(bloc)
-
-
-def extraits(html):
-    out = []
-    for mot in MOTS:
-        ms = list(re.finditer(re.escape(mot), html, re.I))
-        out.append(f"**{mot}** : {len(ms)} fois")
-        for m in ms[:2]:
-            s = html[max(0, m.start() - 90): m.end() + 90].replace("\n", " ")
-            out.append("`" + s.replace("`", "'")[:230] + "`")
-    return out
-
-
 try:
     req = urllib.request.Request(URL, headers=HEADERS)
     html = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", errors="ignore")
@@ -60,11 +32,24 @@ except Exception as e:
         discord(f"⚠️ Test manuel : impossible de lire la page PlayStation ({e}).")
     raise SystemExit(0)
 
-dispo = [p for p in DISPO if re.search(p, html, re.I)]
-indispo = [p for p in INDISPO if re.search(p, html, re.I)]
-print("dispo:", dispo, "| indispo:", indispo, "| taille:", len(html))
+# La page est bien celle du produit (évite les fausses alertes si la page est incomplète)
+page_ok = "grand-theft-auto-vi" in html and "mfeCtaMain" in html
 
-if MANUEL:
-    discord_long(["🔎 **Diagnostic** (taille " + str(len(html)) + ")"] + extraits(html))
-elif dispo and not indispo:
-    discord(f"🚨 **DualSense GTA VI semble DISPO !** Fonce : {URL}")
+# Signal 1 : les données du produit passent en stock
+en_stock = re.search(r"schema\.org/(InStock|LimitedAvailability|PreOrder|BackOrder|OnlineOnly)",
+                     html)
+
+# Signal 2 : texte du bouton d'achat
+m = re.search(r'mfeCtaMain#offer0#finalPrice"[^>]*>(.*?)</span>', html, re.S)
+bouton = re.sub(r"<[^>]+>", "", m.group(1)).strip() if m else None
+bouton_indispo = bool(bouton) and re.search(r"non\s+disponible|indisponible|[ée]puis", bouton, re.I)
+
+print("page_ok:", page_ok, "| en_stock:", bool(en_stock), "| bouton:", bouton)
+
+if page_ok and en_stock:
+    discord(f"🚨 **DualSense GTA VI DISPO !** Fonce : {URL}")
+elif page_ok and bouton and not bouton_indispo:
+    discord(f"🚨 **Le bouton a changé, probablement DISPO !** Texte : « {bouton} ». Fonce : {URL}")
+elif MANUEL:
+    discord(f"✅ Test OK. Page lue ({len(html)} octets), produit reconnu : {page_ok}. "
+            f"Bouton : « {bouton} ». Toujours indisponible.")
