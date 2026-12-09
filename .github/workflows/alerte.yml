@@ -4,10 +4,20 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      manuel:
+        description: "Test manuel (une seule vérification et un message de statut)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: alerte
+  cancel-in-progress: false
 
 jobs:
   verifier:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -16,5 +26,5 @@ jobs:
       - name: Vérifier le stock
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-          MANUEL: ${{ github.event_name == 'workflow_dispatch' }}
+          MANUEL: ${{ github.event.inputs.manuel == 'true' }}
         run: python check.py
